@@ -1,0 +1,511 @@
+<title>Ship It Free — build, push, link</title>
+<meta name="description" content="Three commands between an idea and a live website: build with AI, push to Git, link to Cloudflare.">
+
+<style>
+  :root {
+    --ink-900: #0b0f17;
+    --ink-800: #131a28;
+    --ink-700: #1c2436;
+    --paper-100: #eaecef;
+    --paper-000: #f6f7f9;
+    --amber-500: #e8a33d;
+    --amber-400: #f0b968;
+    --teal-500: #4fa0a0;
+    --slate-500: #5b6472;
+
+    --bg: var(--ink-900);
+    --surface: var(--ink-800);
+    --surface-2: var(--ink-700);
+    --text: #e7e9ee;
+    --text-dim: #9aa2b2;
+    --rule: rgba(231, 233, 238, 0.14);
+    --accent: var(--amber-500);
+    --accent-strong: var(--amber-400);
+    --ok: var(--teal-500);
+    --shadow: 0 24px 60px -24px rgba(0,0,0,0.55);
+  }
+
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: var(--paper-100);
+      --surface: var(--paper-000);
+      --surface-2: #ffffff;
+      --text: #12151c;
+      --text-dim: #565f6e;
+      --rule: rgba(18, 21, 28, 0.12);
+      --accent: #b9761f;
+      --accent-strong: #96611a;
+      --ok: #2f7a76;
+      --shadow: 0 24px 50px -28px rgba(20,22,30,0.28);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: var(--ink-900);
+    --surface: var(--ink-800);
+    --surface-2: var(--ink-700);
+    --text: #e7e9ee;
+    --text-dim: #9aa2b2;
+    --rule: rgba(231, 233, 238, 0.14);
+    --accent: var(--amber-500);
+    --accent-strong: var(--amber-400);
+    --ok: var(--teal-500);
+    --shadow: 0 24px 60px -24px rgba(0,0,0,0.55);
+  }
+  :root[data-theme="light"] {
+    --bg: var(--paper-100);
+    --surface: var(--paper-000);
+    --surface-2: #ffffff;
+    --text: #12151c;
+    --text-dim: #565f6e;
+    --rule: rgba(18, 21, 28, 0.12);
+    --accent: #b9761f;
+    --accent-strong: #96611a;
+    --ok: #2f7a76;
+    --shadow: 0 24px 50px -28px rgba(20,22,30,0.28);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-serif, Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+    font-size: 17px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  .mono {
+    font-family: ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+
+  a { color: inherit; }
+  ::selection { background: var(--accent); color: var(--ink-900); }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  .wrap {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 0 28px;
+  }
+
+  /* ---------- Nav ---------- */
+  .nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 28px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .nav .wrap { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+  .brand {
+    font-size: 15px;
+    letter-spacing: 0.02em;
+    color: var(--text);
+  }
+  .brand .path { color: var(--text-dim); }
+  .brand .accent { color: var(--accent); }
+  .nav-cta {
+    font-size: 13px;
+    letter-spacing: 0.03em;
+    text-transform: lowercase;
+    color: var(--text-dim);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 7px 14px;
+    text-decoration: none;
+    transition: border-color 0.2s ease, color 0.2s ease;
+  }
+  .nav-cta:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ---------- Hero ---------- */
+  .hero {
+    padding: 96px 0 88px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .eyebrow {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 12.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ok);
+    margin: 0 0 22px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .eyebrow::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ok);
+    display: inline-block;
+  }
+  h1 {
+    font-family: ui-serif, Georgia, "Iowan Old Style", serif;
+    font-weight: 500;
+    font-size: clamp(2.4rem, 5.4vw, 3.6rem);
+    line-height: 1.08;
+    letter-spacing: -0.01em;
+    margin: 0 0 26px;
+    max-width: 15ch;
+    text-wrap: balance;
+  }
+  h1 em {
+    font-style: normal;
+    color: var(--accent);
+  }
+  .lede {
+    font-size: 19px;
+    color: var(--text-dim);
+    max-width: 46ch;
+    margin: 0 0 40px;
+  }
+
+  .terminal {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+    max-width: 560px;
+    overflow: hidden;
+  }
+  .terminal-bar {
+    display: flex;
+    gap: 7px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .terminal-bar span {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: var(--rule);
+  }
+  .terminal-body {
+    padding: 20px 22px 24px;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 14.5px;
+  }
+  .terminal-line { color: var(--text-dim); margin: 0 0 6px; }
+  .terminal-line .prompt { color: var(--accent); }
+  .terminal-line .typed { color: var(--text); border-right: 2px solid var(--accent); white-space: nowrap; overflow: hidden; display: inline-block; }
+  .terminal-out { color: var(--ok); margin: 10px 0 0; }
+
+  .tools-row {
+    margin-top: 34px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+  .tools-row .label {
+    font-family: ui-monospace, monospace;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-right: 4px;
+  }
+  .chip {
+    font-family: ui-monospace, monospace;
+    font-size: 12.5px;
+    padding: 5px 10px;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    color: var(--text-dim);
+  }
+
+  /* ---------- Pipeline ---------- */
+  .pipeline { padding: 88px 0 40px; border-bottom: 1px solid var(--rule); }
+  .section-head { max-width: 56ch; margin-bottom: 64px; }
+  .section-head h2 {
+    font-family: ui-serif, Georgia, serif;
+    font-weight: 500;
+    font-size: clamp(1.7rem, 3.2vw, 2.3rem);
+    letter-spacing: -0.01em;
+    margin: 0 0 14px;
+    text-wrap: balance;
+  }
+  .section-head p { color: var(--text-dim); margin: 0; font-size: 17px; }
+
+  .steps { position: relative; }
+  .step {
+    position: relative;
+    display: grid;
+    grid-template-columns: 88px 1fr;
+    gap: 28px;
+    padding-bottom: 64px;
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+  .step.in-view { opacity: 1; transform: translateY(0); }
+  .step:last-child { padding-bottom: 0; }
+
+  .step-rail {
+    position: relative;
+    display: flex;
+    justify-content: center;
+  }
+  .step-rail::before {
+    content: "";
+    position: absolute;
+    top: 34px;
+    bottom: -64px;
+    left: 50%;
+    width: 1px;
+    background: var(--rule);
+  }
+  .step:last-child .step-rail::before { display: none; }
+  .step-node {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: ui-monospace, monospace;
+    font-size: 12.5px;
+    color: var(--accent);
+    z-index: 1;
+    flex-shrink: 0;
+  }
+
+  .step-card {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 26px 28px 24px;
+  }
+  .step-cmd {
+    font-family: ui-monospace, monospace;
+    font-size: 14.5px;
+    color: var(--text);
+    margin: 0 0 14px;
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    flex-wrap: wrap;
+  }
+  .step-cmd .prompt { color: var(--accent); }
+  .step-title {
+    font-family: ui-serif, Georgia, serif;
+    font-size: 20px;
+    font-weight: 500;
+    margin: 0 0 10px;
+  }
+  .step-body { color: var(--text-dim); margin: 0 0 16px; max-width: 60ch; }
+  .step-body b { color: var(--text); font-weight: 500; }
+  .step-out {
+    font-family: ui-monospace, monospace;
+    font-size: 13px;
+    color: var(--ok);
+    margin: 0;
+  }
+
+  /* ---------- Closing ---------- */
+  .closing { padding: 84px 0 100px; }
+  .deploy-panel {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    padding: 40px 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    align-items: flex-start;
+  }
+  .deploy-panel .status {
+    font-family: ui-monospace, monospace;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ok);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .deploy-panel .status::before {
+    content: "✓";
+    font-size: 13px;
+  }
+  .deploy-panel h3 {
+    font-family: ui-serif, Georgia, serif;
+    font-weight: 500;
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    margin: 0;
+    max-width: 20ch;
+    text-wrap: balance;
+  }
+  .deploy-panel p { color: var(--text-dim); margin: 0; max-width: 50ch; }
+  .cta-btn {
+    font-family: ui-monospace, monospace;
+    font-size: 14px;
+    background: var(--accent);
+    color: var(--ink-900);
+    border: none;
+    border-radius: 5px;
+    padding: 13px 22px;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    transition: transform 0.15s ease, background 0.2s ease;
+  }
+  .cta-btn:hover { background: var(--accent-strong); transform: translateY(-1px); }
+
+  footer {
+    padding: 30px 0 50px;
+    font-family: ui-monospace, monospace;
+    font-size: 12.5px;
+    color: var(--text-dim);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  @media (max-width: 640px) {
+    .wrap { padding: 0 20px; }
+    .hero { padding: 64px 0 56px; }
+    .pipeline { padding: 64px 0 20px; }
+    .step { grid-template-columns: 40px 1fr; gap: 16px; }
+    .step-rail::before { top: 34px; }
+    .step-node { width: 28px; height: 28px; font-size: 11px; }
+    .deploy-panel { padding: 30px 24px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .step { opacity: 1; transform: none; transition: none; }
+    .terminal-line .typed { border-right: none; }
+    * { animation: none !important; }
+  }
+</style>
+
+<nav class="nav">
+  <div class="wrap">
+    <div class="brand mono"><span class="path">~/</span>ship<span class="accent">.</span>free</div>
+    <a class="nav-cta" href="#pipeline">see the steps</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">zero-dollar hosting, three commands</p>
+    <h1>Ship a website. Pay nothing. <em>Own everything.</em></h1>
+    <p class="lede">No server to rent, no bill to remember, no config to babysit. Just an idea, a repo, and a place for it to live.</p>
+
+    <div class="terminal" role="img" aria-label="Terminal showing: build site, tool equals AI, cost equals zero">
+      <div class="terminal-bar"><span></span><span></span><span></span></div>
+      <div class="terminal-body">
+        <p class="terminal-line"><span class="prompt">$</span> <span class="typed" id="typed-line">build_site --tool=ai --cost=0</span></p>
+        <p class="terminal-out">✓ ready to deploy</p>
+      </div>
+    </div>
+
+    <div class="tools-row">
+      <span class="label">works with</span>
+      <span class="chip">Claude Code</span>
+      <span class="chip">Codex</span>
+      <span class="chip">Antigravity</span>
+    </div>
+  </div>
+</header>
+
+<section class="pipeline" id="pipeline">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>The whole pipeline, three commands long</h2>
+      <p>Run it once. After that, every push rebuilds and redeploys the site on its own.</p>
+    </div>
+
+    <div class="steps">
+      <div class="step">
+        <div class="step-rail"><div class="step-node">1</div></div>
+        <div class="step-card">
+          <p class="step-cmd"><span class="prompt">$</span> claude-code · codex · antigravity</p>
+          <h3 class="step-title">Build it with your AI tool</h3>
+          <p class="step-body">Open <b>Claude Code</b>, <b>Codex</b>, or <b>Antigravity</b> and describe the site you want — the copy, the layout, the feel. It writes the HTML, CSS, and JS for you.</p>
+          <p class="step-out">✓ project scaffolded</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-rail"><div class="step-node">2</div></div>
+        <div class="step-card">
+          <p class="step-cmd"><span class="prompt">$</span> git push origin main</p>
+          <h3 class="step-title">Push the whole project to Git</h3>
+          <p class="step-body">Put the finished project in a repository — <b>GitHub</b>, <b>GitLab</b>, or wherever you keep code. This is the copy Cloudflare will read from.</p>
+          <p class="step-out">✓ pushed to main</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-rail"><div class="step-node">3</div></div>
+        <div class="step-card">
+          <p class="step-cmd"><span class="prompt">$</span> connect-repo → cloudflare pages</p>
+          <h3 class="step-title">Link your Git to Cloudflare</h3>
+          <p class="step-body">Point <b>Cloudflare Pages</b> at that repository. It builds the site and serves it from its global network — free, with automatic redeploys on every future push.</p>
+          <p class="step-out">✓ live on the edge</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="closing">
+  <div class="wrap">
+    <div class="deploy-panel">
+      <p class="status">deployed</p>
+      <h3>That's the whole system.</h3>
+      <p>One AI tool to build it, one push to store it, one link to host it — no server, no invoice, no maintenance.</p>
+      <a class="cta-btn" href="#pipeline">Start with step one →</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap" style="display:flex; justify-content:space-between; width:100%; flex-wrap:wrap; gap:8px;">
+    <span>build → push → link</span>
+    <span>hosted at the edge, for free</span>
+  </div>
+</footer>
+
+<script>
+  (function () {
+    var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var el = document.getElementById('typed-line');
+    if (el && !reduced) {
+      var full = el.textContent;
+      el.textContent = '';
+      var i = 0;
+      var t = setInterval(function () {
+        i++;
+        el.textContent = full.slice(0, i);
+        if (i >= full.length) clearInterval(t);
+      }, 38);
+    }
+
+    var steps = document.querySelectorAll('.step');
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('in-view');
+            io.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.2 });
+      steps.forEach(function (s) { io.observe(s); });
+    } else {
+      steps.forEach(function (s) { s.classList.add('in-view'); });
+    }
+  })();
+</script>
